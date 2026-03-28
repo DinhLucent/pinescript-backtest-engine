@@ -255,6 +255,10 @@ class PerformanceMetrics:
         ]
         return "\n".join(lines)
 
+    def equity_curve(self, portfolio: Portfolio) -> list[tuple[datetime, float]]:
+        """Return the raw equity curve from the portfolio."""
+        return portfolio.equity_curve
+
 
 def _max_consecutive(pnls: list[float], positive: bool) -> int:
     """Count max consecutive wins or losses."""

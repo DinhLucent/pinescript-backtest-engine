@@ -74,6 +74,9 @@ class OHLCV:
     def lower_wick(self) -> float:
         return min(self.open, self.close) - self.low
 
+    def __repr__(self) -> str:
+        return f"OHLCV({self.timestamp.date()}, C={self.close})"
+
 
 class DataFeed:
     """

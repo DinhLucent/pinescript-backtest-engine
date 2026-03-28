@@ -62,6 +62,10 @@ class Position:
         delta = self.exit_time - self.entry_time
         return delta.total_seconds() / 86400.0
 
+    def __repr__(self) -> str:
+        status = "OPEN" if self.is_open else f"CLOSED({self.pnl_pct:+.2f}%)"
+        return f"Position({self.side.name}, {status})"
+
 
 class Portfolio:
     """

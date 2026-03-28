@@ -58,6 +58,8 @@ class Strategy(ABC):
         slippage_pct: float = 0.05,
         pyramiding: int = 1,
         default_qty: float = 1.0,
+        stop_loss_pct: Optional[float] = None,
+        take_profit_pct: Optional[float] = None,
     ) -> None:
         self.name = name
         self.initial_capital = initial_capital
@@ -65,6 +67,8 @@ class Strategy(ABC):
         self.slippage_pct = slippage_pct
         self.pyramiding = pyramiding
         self.default_qty = default_qty
+        self.stop_loss_pct = stop_loss_pct
+        self.take_profit_pct = take_profit_pct
         self._signals: list[Signal] = []
         self._data: Optional[DataFeed] = None
         self._current_bar: int = 0

@@ -1,51 +1,98 @@
-# PineScript Backtest Engine
+# pinescript-backtest-engine
 
-Advanced backtesting framework for trading strategies, designed to be compatible with PineScript v5 logic.
+![Python](https://img.shields.io/badge/Python-3.9+-blue?logo=python)
+![TradingView](https://img.shields.io/badge/Logic-PineScript_v5-brightgreen?logo=tradingview)
+![License](https://img.shields.io/badge/License-MIT-green)
 
-## Features
+A lightweight, zero-dependency backtesting engine built for technical traders. It mirrors the core logic patterns of TradingView's PineScript v5 entirely in Python, providing a robust bridge for migrating strategies from simple charts to complex quant research systems.
 
-- **PineScript v5 Logic**: Familiar strategy entry/close semantics.
-- **Rich Indicators**: Built-in implementations for SMA, EMA, RSI, MACD, Bollinger Bands, ATR, Stochastic, and more.
-- **Realistic Simulation**: Accounts for commission, slippage, and position pyramiding.
-- **Deep Analytics**: Comprehensive performance reports including Sharpe Ratio, Sortino Ratio, Calmar Ratio, and Drawdowns.
-- **Zero Dependencies**: Core engine and indicators are pure Python (no pandas/numpy required for basic use).
+## Key Features
+
+- **PineScript v5 Compatible**: Implements `sma`, `ema`, `rsi`, `macd`, `bollinger_bands`, `atr`, and `stochastic` using Wilder's and SMA smoothing exactly as they appear in TradingView.
+- **Bar-by-Bar Simulation**: Precise event-driven loop that processes each historical bar, maintaining state and handling signals with high fidelity.
+- **Automated Risk Management**: Built-in, intra-bar automated Stop-Loss and Take-Profit execution with synthetic signal emission.
+- **Full Performance Metrics**: Advanced analytics including Sharpe Ratio, Sortino Ratio, Max Drawdown (both $ and %), Profit Factor, and Expectancy.
+- **Equity Curve Analytics**: Export full equity time-series for visual plotting and portfolio tracking.
+- **Realistic Execution**: Simulates brokerage fees (commissions) and slippage (bid-ask spread) for conservative profit estimation.
 
 ## Quick Start
 
+### Run a RSI Mean Reversion Strategy
+
 ```python
-from pinescript_backtest import BacktestEngine, Strategy, DataFeed, SignalType
-from pinescript_backtest.indicators import sma
+from pinescript_backtest.engine import BacktestEngine
+from pinescript_backtest.strategy import Strategy, SignalType
+from pinescript_backtest.indicators import rsi, crossover, crossunder
+from pinescript_backtest.data_feed import DataFeed
 
-class MyStrategy(Strategy):
-    def on_bar(self, bar_index, data):
-        # Calculate moving averages
-        sma20 = sma(data.closes[:bar_index+1], 20)[-1]
-        sma50 = sma(data.closes[:bar_index+1], 50)[-1]
-        
-        if sma20 and sma50:
-            if sma20 > sma50 and not self.portfolio.has_open_long():
-                self.entry(SignalType.LONG, comment="Golden Cross")
-            elif sma20 < sma50 and self.portfolio.has_open_long():
-                self.close(comment="Death Cross")
+class RSIMeanReversion(Strategy):
+    def on_bar(self, i, data):
+        # Calculate 14-period RSI
+        r = rsi(data.closes[:i+1], 14)[-1]
+        if r is None: return
 
-# Load data and run
-data = DataFeed.from_csv("ohlcv.csv")
+        # Strategy Logic
+        if r < 30: # Oversold
+            self.entry(SignalType.LONG, comment="Oversold RSI")
+        elif r > 70: # Overbought
+            self.close(SignalType.EXIT_ALL, comment="Overbought RSI")
+
+# Setup engine with automated 2% Stop Loss
 engine = BacktestEngine()
-result = engine.run(MyStrategy(), data)
+strategy = RSIMeanReversion(stop_loss_pct=2.0)
+data = DataFeed.from_csv("path/to/data.csv")
 
+result = engine.run(strategy, data)
 print(result.metrics.summary())
 ```
 
+## How it works — module by module
+
+### `pinescript_backtest/indicators.py` — The Math Engine
+
+Provides high-performance, pure-Python implementations of common technical indicators. Optimized for sequential bar access without requiring heavy-weight libraries like Pandas or NumPy for core calculations.
+
+### `pinescript_backtest/engine.py` — The Simulator
+
+The core simulation loop. It handles:
+1. **Intra-bar Risk Checking**: Checks if current bar's Low hits Stop Loss or High hits Take Profit.
+2. **Signal Selection**: Manages pyramiding and long/short conflicts.
+3. **P&L Accounting**: Updates portfolio equity at every bar close.
+
 ## Project Structure
 
-- `pinescript_backtest/`: Core library
-  - `engine.py`: Execution loop
-  - `indicators.py`: Technical indicators
-  - `portfolio.py`: Position and P&L tracking
-  - `metrics.py`: Performance analytics
-- `tests/`: Comprehensive test suite
-- `examples/`: Example trading strategies
+```
+pinescript-backtest-engine/
+├── pinescript_backtest/    # Core Package
+│   ├── engine.py           # Simulation Loop
+│   ├── indicators.py       # Technical Indicators (TA)
+│   ├── strategy.py         # Strategy Base & Signals
+│   ├── portfolio.py        # Position & Cash Tracking
+│   ├── metrics.py          # Risk & Return Analytics
+│   └── data_feed.py        # OHLCV Loading (CSV/Lists)
+├── tests/                  # Verification Suite
+├── examples/               # Strategy templates
+├── LICENSE
+└── README.md
+```
+
+## Installation
+
+```bash
+git clone https://github.com/DinhLucent/pinescript-backtest-engine.git
+cd pinescript-backtest-engine
+pip install -r requirements.txt
+```
+
+## Running Tests
+
+```bash
+python -m pytest tests/test_engine.py -v
+```
 
 ## License
 
-MIT
+MIT License — see [LICENSE](LICENSE)
+
+---
+Built by [DinhLucent](https://github.com/DinhLucent)

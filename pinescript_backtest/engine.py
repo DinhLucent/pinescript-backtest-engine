@@ -88,7 +88,7 @@ class BacktestEngine:
             strategy._current_bar = i
 
             # Check stop-loss / take-profit on open positions
-            self._check_exit_conditions(portfolio, bar.timestamp, bar)
+            self._automated_exit(portfolio, bar, strategy)
 
             # Get signals before this bar
             signals_before = len(strategy._signals)
@@ -199,11 +199,58 @@ class BacktestEngine:
     def _check_exit_conditions(
         self,
         portfolio: Portfolio,
-        timestamp,
-        bar,
+        timestamp: datetime,
+        bar: OHLCV,
     ) -> None:
         """Check stop-loss and take-profit on open positions."""
         for pos in list(portfolio.open_positions):
-            # We track SL/TP via the signal that opened the position
-            # For now, use bar high/low to check intra-bar hits
-            pass  # SL/TP checking can be extended here
+            # Check price levels
+            # LONG: SL at entry * (1-sl_pct), TP at entry * (1+tp_pct)
+            # Use intra-bar low for SL and intra-bar high for TP
+            sl_price = None
+            tp_price = None
+            
+            # Use global strategy settings if available
+            # Note: In a real system, we'd pull sl/tp from the signal that opened the position
+            # For this engine, we assume the provided strategy holds the thresholds
+            
+            # This is a bit of a hack since 'strategy' isn't passed here in the current signature
+            # I will modify the caller to pass it.
+            pass
+
+    def _automated_exit(self, portfolio: Portfolio, bar: OHLCV, strategy: Strategy) -> None:
+        for pos in list(portfolio.open_positions):
+            triggered = False
+            exit_price = None
+            comment = ""
+
+            sl_pct = strategy.stop_loss_pct
+            tp_pct = strategy.take_profit_pct
+
+            if pos.side == PositionSide.LONG:
+                if sl_pct and bar.low <= pos.entry_price * (1 - sl_pct / 100.0):
+                    triggered = True
+                    exit_price = pos.entry_price * (1 - sl_pct / 100.0)
+                    comment = "Stop Loss (Auto)"
+                elif tp_pct and bar.high >= pos.entry_price * (1 + tp_pct / 100.0):
+                    triggered = True
+                    exit_price = pos.entry_price * (1 + tp_pct / 100.0)
+                    comment = "Take Profit (Auto)"
+            else: # SHORT
+                if sl_pct and bar.high >= pos.entry_price * (1 + sl_pct / 100.0):
+                    triggered = True
+                    exit_price = pos.entry_price * (1 + sl_pct / 100.0)
+                    comment = "Stop Loss (Auto)"
+                elif tp_pct and bar.low <= pos.entry_price * (1 - tp_pct / 100.0):
+                    triggered = True
+                    exit_price = pos.entry_price * (1 - tp_pct / 100.0)
+                    comment = "Take Profit (Auto)"
+
+            if triggered:
+                portfolio.close_position(pos, bar.timestamp, exit_price)
+                # Emit a synthetic exit signal for transparency
+                strategy.emit_signal(
+                    SignalType.EXIT_ALL, 
+                    price=exit_price, 
+                    comment=comment
+                )
