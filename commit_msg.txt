@@ -1,0 +1,8 @@
+feat(data): Integrate backtest-data-fetcher pipeline
+
+Allow pinescript-backtest-engine to consume downloaded CSV
+market data by generating an automated integration script.
+Export Timeframe correctly in __init__ for programmatic
+access. Ensures end-to-end historical data backtesting.
+
+Co-Authored-By: Claude <noreply@anthropic.com>
